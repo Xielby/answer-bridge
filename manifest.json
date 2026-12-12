@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "单篇阅读 · Answer Bridge",
+  "description": "复制 ChatGPT 网页的一条回答，保留公式、图形、表格和可移植的交互内容。在独立阅读页或 Obsidian 中粘贴。",
+  "version": "1.1.0",
+  "author": "Bingyan Liu",
+  "minimum_chrome_version": "120",
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_title": "打开单篇阅读，粘贴回答或导入文件"
+  },
+  "permissions": [
+    "clipboardWrite",
+    "contextMenus"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://*.oaiusercontent.com/*",
+    "https://*.oaistatic.com/*",
+    "https://images.openai.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://*.oaiusercontent.com/*",
+        "https://*.oaistatic.com/*"
+      ],
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "run_at": "document_idle",
+      "js": [
+        "codec.js",
+        "media.js",
+        "capture.js",
+        "inject.js"
+      ]
+    }
+  ],
+  "sandbox": {
+    "pages": [
+      "isolated.html"
+    ]
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://*.oaiusercontent.com https://*.oaistatic.com https://images.openai.com; object-src 'none'; base-uri 'none'; form-action 'none'",
+    "sandbox": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' about:; font-src data:; img-src data:; media-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}

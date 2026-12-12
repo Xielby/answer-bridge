@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+@@HEAD@@
+</head>
+<body>
+<svg class="definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.9"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="doc" viewBox="0 0 24 24"><path d="M5 5q0-2 2-2h7l5 5v11q0 2-2 2H7q-2 0-2-2Z"/><path d="M14 3v5h5M9 12h6M9 16h5"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M3 4v16h18M6.5 14l4-6 4 4 6-8"/><circle cx="14.5" cy="12" r="1.4" fill="currentColor"/></symbol>
+  <symbol id="eq" viewBox="0 0 24 24"><path d="M16 4c-4-2-6 1-6.5 5l-1 7q-1 6-6 4M5 10h8m2 3 6 7m-6 0 6-7"/></symbol>
+  <symbol id="table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.3"/><path d="M3 9h18M3 14.5h18M10 9v11"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.1"/><path d="m7.5 12 3.2 3.1L17 8.8"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><path d="M10.4 4.7q1.6-2.7 3.2 0l8 13.5q1.4 2.4-1.6 2.4H4q-3 0-1.6-2.4Z"/><path d="M12 10v3.5m0 3v.2"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+  <symbol id="printer" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3m-12-4h12v8H6Z"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v4m12-6h4q2 0 2 2v4M3 15v4q0 2 2 2h4m12-6v4q0 2-2 2h-4"/></symbol>
+</svg>
+<header id="bar">
+  <div class="brand">
+    <a href="#answer" class="wordmark" aria-label="单篇阅读，回到顶部"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 6.5C8.5 4 5 4 2 4.5v14C6 18 9.5 18.4 12 20c2.5-1.6 6-2 10-1.5v-14C19 4 15.5 4 12 6.5V20M5 9c1.4-.1 2.5.1 4 .6M5 12c1.4-.1 2.5.1 4 .6"/></svg><span>单篇阅读</span></a>
+    <button class="icon" id="toggleSide" aria-controls="side" aria-label="切换目录" title="切换目录"><svg><use href="#panel"/></svg></button>
+  </div>
+  <div class="actions">
+    <div class="crumb"><span>ChatGPT</span><span class="slash">/</span><span>单条回答</span></div>
+    <div class="right">
+      <button class="icon" data-popup="find" title="页内查找  /" aria-label="页内查找"><svg><use href="#search"/></svg></button>
+      <button class="icon aa" data-popup="look" title="阅读设置" aria-label="阅读设置">Aa</button>
+      <button class="icon" id="focus" title="专注阅读" aria-label="专注阅读"><svg><use href="#expand"/></svg></button>
+      <div class="divide"></div>
+      <div class="combo">
+        <button id="copyMD" title="复制为带交互组件的 Obsidian 笔记"><svg><use href="#copy"/></svg><span class="long">复制到 Obsidian</span><span class="short">复制</span></button>
+        <button id="more" data-popup="exportMenu" title="保存或打印" aria-label="保存或打印"><svg><use href="#down"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div id="find" class="popup" hidden>
+    <svg><use href="#search"/></svg><input id="query" aria-label="搜索这条回答" placeholder="在回答中查找" autocomplete="off">
+    <output id="matched" aria-live="polite"></output>
+    <button class="icon" id="prev" title="上一处" aria-label="上一处"><svg><use href="#down"/></svg></button>
+    <button class="icon" id="next" title="下一处" aria-label="下一处"><svg><use href="#down"/></svg></button>
+    <button class="icon dismiss" title="关闭" aria-label="关闭查找"><svg><use href="#close"/></svg></button>
+  </div>
+  <div id="look" class="popup" hidden>
+    <strong>阅读设置</strong>
+    <div class="option">字号 <div class="size-control"><button id="minus" aria-label="减小字号">−</button><output id="size">16</output><button id="plus" aria-label="增大字号">+</button></div></div>
+    <div class="option">页宽 <div class="choices"><button data-width="normal" aria-pressed="true">标准</button><button data-width="wide" aria-pressed="false">宽版</button></div></div>
+    <div class="option">主题 <div class="choices"><button data-theme="light" aria-pressed="false">明亮</button><button data-theme="auto" aria-pressed="true">系统</button><button data-theme="dark" aria-pressed="false">深色</button></div></div>
+  </div>
+  <div id="exportMenu" class="popup" hidden>
+    <button id="import"><svg><use href="#doc"/></svg>打开 Markdown 文件</button>
+    <button id="savePage"><svg><use href="#download"/></svg>保存交互网页</button>
+    <button id="saveNote"><svg><use href="#doc"/></svg>下载 Obsidian 笔记</button>
+    <button id="print"><svg><use href="#printer"/></svg>打印或另存为 PDF</button>
+    <small>交互图随网页保存。笔记中的交互图需要 GPT Lecture Paste 插件。打印仅保留当前画面。</small>
+  </div>
+</header>
+<button id="scrim" tabindex="-1" aria-label="收起目录" hidden></button>
+<aside id="side">
+  <div class="sideTop">
+    <div class="kicker">本页目录</div>
+    <nav id="toc" aria-label="本页目录">
+    </nav>
+    <div class="rule"></div><div class="kicker">内容索引</div>
+    <nav id="index" aria-label="页内内容"></nav>
+  </div>
+  <div class="sideBottom">
+    <button id="status"><svg><use href="#ok"/></svg><span>尚未导入</span><svg><use href="#down"/></svg></button>
+    <div class="rule"></div>
+    <div class="progress-head">阅读进度 <output id="percent">0%</output></div>
+    <div class="track"><span id="readBar"></span></div>
+  </div>
+</aside>
+<main>
+<article id="answer"></article>
+<footer><span>单篇阅读 · 本地处理</span><a href="#answer">回到顶部 ↑</a></footer>
+</main>
+<input id="openFile" type="file" accept=".md,.markdown,.txt" hidden>
+<dialog id="resources"><div class="dialogTop"><h3>本页资源</h3><button class="icon" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div><div id="resList"></div></dialog>
+<dialog id="equations"><div class="dialogTop"><h3 id="eqsTitle">本条回答</h3><button class="icon" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div><div id="eqLinks"></div></dialog>
+<dialog id="original" aria-label="查看原图">
+  <div class="photo-bar">
+    <div id="photoNav"><button id="photoPrev" aria-label="上一张">‹</button><output id="photoCount"></output><button id="photoNext" aria-label="下一张">›</button></div>
+    <span id="photoMeta"></span>
+    <button id="photoFit">适应窗口</button><button id="photoZoom" aria-label="放大图片">放大</button>
+    <button class="icon" data-close aria-label="关闭原图"><svg><use href="#close"/></svg></button>
+  </div>
+  <div id="photoPane" tabindex="0"><img id="photoImage" alt=""></div>
+</dialog>
+<div id="message" role="status" aria-live="polite" hidden></div>
+<div id="initial" hidden></div>
+@@SCRIPTS@@
+</body></html>

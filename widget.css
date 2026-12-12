@@ -1,0 +1,7 @@
+.ab-widget{max-width:100%;font:13px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;color:inherit;overflow:hidden;border-radius:12px}
+.ab-controls{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:var(--background-secondary,var(--wash,#f5f5f5));border-radius:9px;margin-bottom:6px}
+.ab-controls[hidden]{display:none!important}.ab-label{font-size:12px;flex:1;min-width:120px;opacity:.86}.ab-label.ab-warn{color:var(--text-warning,var(--warning,#985b16));opacity:1}
+.ab-widget button.ab-tool{font:500 12px/1.3 system-ui;height:auto;box-shadow:none;padding:6px 9px;background:var(--background-primary,var(--bg,white));border:1px solid var(--background-modifier-border,var(--edge,#ddd));color:inherit;cursor:pointer;border-radius:7px}
+.ab-widget button.ab-tool:hover{color:var(--text-normal,var(--on,#202020));border-color:currentColor}
+.ab-widget iframe.ab-frame{display:block;border:none;width:100%;max-width:100%;max-height:3000px;border-radius:6px;background:white}
+.ab-widget:fullscreen{overflow:auto;background:var(--bg,white);padding:4vh 5vw}.ab-widget:fullscreen .ab-frame{width:100%;height:85vh!important}

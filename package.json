@@ -1,0 +1,20 @@
+{
+  "name": "single-answer-bridge",
+  "version": "1.1.0",
+  "private": true,
+  "author": "Bingyan Liu",
+  "license": "MIT",
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "node test.mjs && node test-images.mjs"
+  },
+  "dependencies": {
+    "@highlightjs/cdn-assets": "11.12.0",
+    "dompurify": "3.5.1",
+    "katex": "0.16.47",
+    "markdown-it": "14.3.3"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

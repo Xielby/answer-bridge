@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8">
+<title>单篇阅读 · 局部测试页面</title><style>
+body{font:16px/1.7 system-ui;color:#222;background:#fff;margin:28px auto;max-width:790px}article{margin:28px auto}
+.card{border-radius:14px;border:1px solid #dedede;padding:15px 20px;text-align:center;margin:18px auto}
+.card .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row div{background:#f7f7f7;border:1px solid #e7e7e7;border-radius:10px;padding:12px 24px}
+.card b{font-size:18px;color:#171717}.card svg{display:block;margin:4px auto}iframe{width:100%;height:250px;border:0}
+</style>
+<main><article data-turn="user" data-testid="conversation-turn-1"><div data-message-author-role="user">PRIVATE-QUESTION-000</div></article>
+<article data-turn="assistant" data-testid="conversation-turn-2"><div data-message-author-role="assistant">
+  <div class="markdown"><p>PREVIOUS-ANSWER-124</p></div>
+</div></article>
+<article data-turn="assistant" data-testid="conversation-turn-4"><div data-message-author-role="assistant">
+<div class="markdown prose">
+<h1>从几何直观看向量的内积</h1>
+<p>向量 <span class="katex"><math><semantics><mi>u</mi><annotation encoding="application/x-tex">u</annotation></semantics></math><span>NO-DUPLICATE</span></span> 和 <span data-math-source="v">v</span> 的内积决定了它们夹角的余弦。可以从下面两组向量观察符号的变化。</p>
+<div class="card">
+<b>向量方向与内积的关系</b>
+<svg width="32" height="31" viewBox="0 0 32 31"><path d="M16 5v20m-7-7 7 7 7-7" fill="none" stroke="#666666" stroke-width="2"/></svg>
+<div class="row"><div><strong>方向相近</strong><br>夹角小于 90°，内积为正</div><div><strong>方向相反</strong><br>夹角大于 90°，内积为负</div></div></div>
+<h2>内积与夹角</h2>
+<div class="katex-display"><span class="katex"><math display="block"><semantics><mrow/><annotation encoding="application/x-tex">\cos\theta=\frac{u\cdot v}{\lVert u\rVert\,\lVert v\rVert}</annotation></semantics></math></span></div>
+<p>将下图的滑块拖到 90°，观察投影的变化。</p>
+<iframe title="夹角与内积" id="diagram"></iframe>
+<h2>内积的符号</h2>
+<table><thead><tr><th>夹角</th><th>内积</th><th>范数</th></tr></thead><tbody><tr><td>60°</td><td>0.5</td><td><span data-tex="\|v\|=|k|"></span></td></tr></tbody></table>
+<ul><li>定义 <strong>正交</strong></li><li>利用 <a href="https://example.org/docs?q=a&amp;b=3">参考资料</a> 验证</li></ul>
+<pre><button>Copy</button><code class="language-python">from math import cos, pi
+print(round(cos(pi / 3), 3))</code></pre>
+<h3>图表比较</h3>
+<div class="card" id="tab"><strong>单位换算</strong><button onclick="this.nextElementSibling.textContent='1000 m'">换算</button><span>1 km</span></div>
+<details><summary>展开查看说明</summary><p>负值表示与正方向相反。</p></details>
+<p>END-OF-SINGLE-ANSWER</p>
+</div></div><div><div role="group"><button data-testid="copy-turn-action-button">原有按钮</button></div></div></article>
+<article data-turn="assistant"><div data-message-author-role="assistant"><div class="markdown"><p>NEXT-ANSWER-359</p></div></div></article>
+<section><div><h4 class="sr-only">You said:</h4><button aria-label="User attachment">attachment</button><div>PRIVATE USER QUESTION #2</div><div><button aria-label="Copy message">copy</button><button aria-label="Edit message">edit</button></div></div><div><h4 class="sr-only">ChatGPT said:</h4><div class="prose"><p>Only the answer should be included.</p><p>Second paragraph.</p></div></div><div><button aria-label="Copy">Copy</button></div></section></main>
+<script>
+const child='<!doctype html><meta charset="utf-8"><style>body{margin:0;color:#1d1d1d;font:16px system-ui;background:#f7f7f7;padding:20px;border-radius:16px}input{width:93%;accent-color:#171717}svg{display:block;margin:auto}output{font-size:20px;font-weight:600;color:#242424}</style><b>单位向量的夹角</b> &nbsp; <output id="val"></output><svg viewBox="0 0 340 138" width="340" height="138"><circle cx="170" cy="119" r="108" fill="none" stroke="#d8d8d8" stroke-dasharray="3 4"/><path d="M40 119H300M170 8V130" stroke="#c6c6c6"/><path d="M170 119h108" stroke="#242424" stroke-width="3"/><line id="line" x1="170" y1="119" stroke-width="3" stroke="#416fd0"/></svg><input type="range" id="angle" min="0" max="180" value="60"><script>const a=document.querySelector("#angle"),l=document.querySelector("#line");function calc(){const r=a.value*Math.PI/180; l.setAttribute("x2",170+108*Math.cos(r));l.setAttribute("y2",119-108*Math.sin(r)); document.querySelector("#val").value=a.value+"°   内积 "+Math.cos(r).toFixed(3)}a.oninput=calc;calc();<'+'/script>';
+document.querySelector('#diagram').srcdoc=child;
+</script>
