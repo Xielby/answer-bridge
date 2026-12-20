@@ -56,13 +56,42 @@
     if(!ok)throw new Error('无法写入剪贴板，请点击「独立阅读」后复制或保存笔记。');
   }
   const assistant='[data-message-author-role=assistant]';
+  const userTurn='[data-turn=user],[data-message-author-role=user]';
   const turn='[data-turn=assistant],article[data-testid^="conversation-turn-"],section[data-testid^="conversation-turn-"]';
   function rootsFor(root){
     const messages=Array.from(root.querySelectorAll(assistant)).filter(n=>!n.parentElement.closest(assistant)&&!n.closest(AnswerCapture.toolbar));
-    if(!messages.length)return root.matches(assistant)?[root]:Array.from(root.querySelectorAll('.markdown')).filter(n=>!n.closest(AnswerCapture.toolbar)&&!n.parentElement.closest('.markdown'));
+    if(!messages.length)return root.matches(assistant)?[root]:Array.from(root.querySelectorAll('.markdown')).filter(n=>!n.closest(AnswerCapture.toolbar+','+userTurn)&&!n.parentElement.closest('.markdown'));
     const candidates=messages.filter(m=>m.querySelector('.markdown,pre,table,canvas,svg,iframe,img,[data-widget]')||m.innerText?.trim());
     const siblings=Array.from(root.querySelectorAll('.markdown,figure,iframe,[data-widget],[data-artifact-id],[data-testid*="widget"]')).filter(n=>!n.closest(assistant+','+AnswerCapture.toolbar)&&!n.parentElement.closest('.markdown,figure,[data-widget],[data-artifact-id]'));
     return [...candidates,...siblings].sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
+  }
+  function currentRoots(root,host,previousCopy){
+    const liveTurn=host.closest(turn);
+    const scope=liveTurn||(root.isConnected?root:null);
+    if(!scope||scope.closest(userTurn))return [];
+    if(liveTurn||!previousCopy){
+      const roots=rootsFor(scope);
+      if(roots.length)return roots;
+    }
+    const copies=Array.from(scope.querySelectorAll(copySelector)).filter(n=>
+      !n.closest('.markdown,pre,code,nav,aside,[data-ab-tools],'+userTurn)&&(!liveTurn||n.closest(turn)===liveTurn));
+    const native=copies.filter(n=>n.matches('[data-testid="copy-turn-action-button"]'));
+    const copy=copies.includes(previousCopy)?previousCopy:native.length===1?native[0]:copies.length===1?copies[0]:null;
+    return copy?(identifyCopy(copy,scope)?.parts||[]):[];
+  }
+  async function waitForRoots(root,host,previousCopy){
+    const roots=currentRoots(root,host,previousCopy);
+    if(roots.length)return roots;
+    return new Promise(resolve=>{
+      const finish=parts=>{clearTimeout(timer);observer.disconnect();resolve(parts)};
+      const observer=new MutationObserver(()=>{
+        const parts=currentRoots(root,host,previousCopy);
+        if(parts.length)finish(parts);
+      });
+      const timer=setTimeout(()=>finish(currentRoots(root,host,previousCopy)),900);
+      observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,
+        attributeFilter:['class','data-turn','data-message-author-role','aria-label','data-testid']});
+    });
   }
   const seen=new WeakMap();
   async function action(roots,read,cards){
@@ -123,7 +152,7 @@
       const initial=b.lastChild.textContent;
       try{
         c.disabled=r.disabled=true;b.lastChild.textContent='正在采集…';
-        await action(viaCopy?(identifyCopy(viaCopy)?.parts||[]):rootsFor(root),b===r,state.record?.cards||state.cards);
+        await action(await waitForRoots(root,host,viaCopy),b===r,state.record?.cards||state.cards);
       }catch(err){note(err.message||'当前页面已更新，请刷新后重试')}
       finally{c.disabled=r.disabled=false;b.lastChild.textContent=initial}
     };
@@ -131,16 +160,18 @@
     const native=root.querySelector('[data-testid="copy-turn-action-button"]');
     const bar=native?.closest('[role=group]')||native?.parentElement;
     if(bar&&bar!==root&&!bar.contains(anchor)&&!bar.closest('.markdown,pre')&&bar.parentElement&&!bar.parentElement.contains(anchor))bar.parentElement.after(host);
+    else if(anchor===root)root.append(host);
     else anchor.after(host);
   }
   const copySelector='button[data-testid*="copy-turn"],button[aria-label="Copy" i],button[aria-label="复制"],button[aria-label="複製"],button[aria-label="Copy response" i],button[aria-label="复制回复"],button[aria-label="复制回答"]';
   const fallback=new WeakMap();
   function following(x,y){return !!(x.compareDocumentPosition(y)&Node.DOCUMENT_POSITION_FOLLOWING)}
-  function identifyCopy(copy){
+  function identifyCopy(copy,scope){
     const boundary=copy.closest('main,[role=main]')||document.body;
     let origin=copy;
     for(let i=0;i<13&&origin?.parentElement&&origin!==boundary;i++){
       const p=origin.parentElement;
+      if(scope&&!scope.contains(p))break;
       if(p.matches('[data-turn=user],[data-message-author-role=user],pre,code'))return;
       if(p.querySelectorAll(copySelector).length>1&&!p.matches('[data-turn=assistant]'))break;
       const markers=Array.from(p.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading],button[aria-label],[data-message-author-role=user],[data-turn=user]')).filter(n=>{

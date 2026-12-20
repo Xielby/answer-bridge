@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>单篇阅读 · 回答更新测试</title>
+<main>
+  <div><button id="replace-now">更新正文和操作区</button><button id="replace-later">暂时清空正文</button></div>
+  <article data-turn="user"><div data-message-author-role="user">上一条用户消息</div></article>
+  <article id="target" data-turn="assistant" data-testid="conversation-turn-2">
+    <div id="reply" data-message-author-role="assistant"><div class="markdown"><p>旧回答正文</p></div></div>
+    <div id="actions" role="group"><button data-testid="copy-turn-action-button">原生复制</button></div>
+  </article>
+  <article data-turn="user"><div data-message-author-role="user">下一条用户消息</div></article>
+  <article data-turn="assistant"><div data-message-author-role="assistant"><div class="markdown"><p>下一条回答正文</p></div></div></article>
+</main>
+<script>
+const target = document.querySelector('#target');
+function update(answer) {
+  const reply = target.querySelector('#reply');
+  reply.replaceChildren();
+  reply.removeAttribute('data-message-author-role');
+  if (answer) {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = answer;
+    reply.append(paragraph);
+  }
+  const old = target.querySelector('#actions button');
+  old.replaceWith(old.cloneNode(true));
+}
+document.querySelector('#replace-now').onclick = () => update('更新后的当前回答');
+document.querySelector('#replace-later').onclick = () => {
+  update('');
+  function repopulate(event) {
+    if (!event.composedPath().some(node => node instanceof HTMLButtonElement && node.textContent.includes('独立阅读'))) return;
+    document.removeEventListener('click', repopulate, true);
+    setTimeout(() => update('重绘后的当前回答'), 120);
+  }
+  document.addEventListener('click', repopulate, true);
+};
+</script>
