@@ -315,18 +315,17 @@ const AnswerCapture=(()=>{
   async function prepareMermaid(roots,ctx){
     const pending=new Map();
     for(const root of roots){
-      const candidates=Array.from(root.querySelectorAll(mermaidPreview+','+codeCopy));
-      if(root.matches(mermaidPreview+','+codeCopy))candidates.unshift(root);
+      const candidates=Array.from(root.querySelectorAll(mermaidPreview));
+      if(root.matches(mermaidPreview))candidates.unshift(root);
       for(const el of candidates){
         if(el.querySelector(mermaidPicture)||hidden(el)||!el.getClientRects().length)continue;
-        const source=mermaidSource(el);
-        if(el.matches(mermaidPreview))pending.set(el,{source});
-        if(source!==undefined&&el.parentElement&&el.parentElement!==root)pending.set(el.parentElement,{source});
+        if(mermaidSource(el.querySelector(codeCopy)||el)!==undefined)continue;
+        pending.set(el,null);
       }
     }
     const scrolls=new Map(),deadline=performance.now()+16000;
     try{
-      for(const [el,entry] of pending){
+      for(const el of pending.keys()){
         const left=deadline-performance.now();
         if(left<=0)break;
         if(!el.isConnected)continue;
@@ -341,7 +340,7 @@ const AnswerCapture=(()=>{
           el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
           picture=await waitForMermaid(el,Math.min(2000,left));
         }
-        if(picture)entry.data=await snapshot(picture,ctx);
+        if(picture)pending.set(el,await snapshot(picture,ctx));
       }
       return pending;
     }finally{
@@ -414,14 +413,17 @@ const AnswerCapture=(()=>{
         const source=el.getAttribute('data-chatgpt-copy-code');
         if(block&&(source!==null||code))return codeBlock(block.getAttribute('data-language')||code?.getAttribute('data-language')||'',source??codeText(code));
       }
-      const chart=charts.get(el);
-      if(chart||el.matches(mermaidPreview)||el.matches(codeCopy)&&mermaidSource(el)!==undefined){
+      const preview=el.matches(mermaidPreview);
+      if(preview||el.matches(codeCopy)){
+        const source=mermaidSource(preview?el.querySelector(codeCopy)||el:el);
+        if(source!==undefined)return codeBlock('mermaid',source);
+      }
+      if(preview){
+        const chart=charts.get(el);
         const picture=el.querySelector(mermaidPicture);
-        if(chart?.data||picture)return component(picture||el,chart?.data);
+        if(chart||picture)return component(picture||el,chart);
         ctx.stats.diagramsMissing++;
         recordWarning('流程图画面未取得');
-        const source=chart?.source??mermaidSource(el);
-        if(source!==undefined)return codeBlock('mermaid',source);
         const fallback=el.querySelector('pre');
         return fallback?visit(fallback,state):separate('> 流程图画面未取得，请在原回答重新采集。');
       }

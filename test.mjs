@@ -23,6 +23,13 @@ const here=path.join(dir,'test-results');
 await fs.mkdir(here,{recursive:true});
 const sleep=t=>new Promise(r=>setTimeout(r,t));
 const readClipboard=async page=>(await page.evaluate(()=>navigator.clipboard.readText())).replace(/\r\n/g,'\n');
+const capturePageState=page=>page.evaluate(async()=>{
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const {captureScrolls,diagramLoads}=document.documentElement.dataset;
+  return {x:scrollX,y:scrollY,scrolls:Number(captureScrolls),loads:Number(diagramLoads),
+    pending:document.querySelectorAll('[aria-label="正在加载 Mermaid 图表"]').length,
+    ready:document.querySelectorAll('[data-mermaid-render-status=ready]').length};
+});
 try{
   browser.on('page',monitor);
   await browser.route(/^https?:\/\//,async route=>{
@@ -152,35 +159,65 @@ try{
   const copy=page.getByRole('button',{name:'完整复制',exact:true});
   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
   await copy.waitFor();
-  assert.equal(await page.locator('[data-mermaid-render-status=ready]').count(),0);
+  const beforeCopy=await capturePageState(page);
+  assert.equal(beforeCopy.pending,1);
+  assert.equal(beforeCopy.loads,0);
   await copy.click();
   await page.getByText('已复制这条回答',{exact:false}).waitFor();
-  assert.ok(await page.evaluate(()=>Math.abs(document.documentElement.scrollHeight-innerHeight-scrollY)<2));
+  assert.deepEqual(await capturePageState(page),beforeCopy);
   const copied=await readClipboard(page);
   assert.match(copied,/^# GPU 层级$/m);
   assert.ok(copied.includes('[CUDA 指南](https://example.org/guide)'));
   assert.match(copied,/\| Warp \| 线程束 \|/);
   assert.match(copied,/^\x60{3}cpp\nmy_kernel<<<188, 256>>>\(\);\n\x60{3}$/m);
-  const widgets=[...copied.matchAll(/^\x60{3}gpt-widget\nv1\n([A-Za-z0-9+/=\n]+?)\n\x60{3}$/gm)];
-  assert.equal(widgets.length,1);
-  const chart=JSON.parse(gunzipSync(Buffer.from(widgets[0][1],'base64')));
-  assert.match(chart.html,/<svg[\s\S]*Grid[\s\S]*Warp/);
-  assert.doesNotMatch(chart.html,/表格复制 Markdown|展开图表/);
-  assert.equal(chart.warning,'');
+  assert.match(copied,/^\x60{3}mermaid\nflowchart TD\n    A\[Grid\] --> B\[Warp\]\n\x60{3}$/m);
+  assert.doesNotMatch(copied,/gpt-widget|表格复制 Markdown|未取得交互源码/);
 
   await page.reload();
   const read=page.getByRole('button',{name:'独立阅读',exact:true});
   await read.scrollIntoViewIfNeeded();
-  assert.equal(await page.locator('[data-mermaid-render-status=ready]').count(),0);
+  const beforeRead=await capturePageState(page);
+  assert.equal(beforeRead.pending,1);
+  assert.equal(beforeRead.loads,0);
   const [captureReader]=await Promise.all([browser.waitForEvent('page'),read.click()]);
   await captureReader.locator('#toc').getByRole('link',{name:'GPU 层级'}).waitFor();
   await captureReader.locator('#answer h1').getByText('GPU 层级').waitFor();
   await captureReader.locator('#answer table').getByText('线程束').waitFor();
   const captureChart=captureReader.frameLocator('iframe[title="Mermaid 图表"]');
   await captureChart.getByText('Warp',{exact:true}).waitFor();
+  await page.bringToFront();
+  assert.deepEqual(await capturePageState(page),beforeRead);
+  await captureReader.bringToFront();
+  assert.equal(await captureReader.locator('iframe[title="Mermaid 图表"]').evaluate(frame=>frame.contentDocument),null);
   assert.equal(await captureReader.locator('#answer .widget').count(),1);
   assert.equal(await captureReader.locator('#answer .codeBox').count(),1);
   assert.doesNotMatch(await captureReader.locator('#answer').innerText(),/gpt-widget|未取得交互源码|表格复制 Markdown/);
-  console.log('Cold ChatGPT copy and reader capture passed');
+  await captureReader.locator('#more').click();
+  const exportDownload=captureReader.waitForEvent('download');
+  await captureReader.locator('#savePage').click();
+  const savedDiagram=path.join(here,'mermaid.html');
+  await (await exportDownload).saveAs(savedDiagram);
+  const offlineChart=await browser.newPage();
+  await offlineChart.goto(pathToFileURL(savedDiagram).href);
+  await offlineChart.frameLocator('iframe[title="Mermaid 图表"]').getByText('Warp',{exact:true}).waitFor();
+
+  await page.bringToFront();
+  await page.goto(captureURL+'?preview-only');
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  await copy.waitFor();
+  const beforeFallback=await capturePageState(page);
+  assert.equal(beforeFallback.loads,0);
+  await copy.click();
+  await page.getByText('已复制这条回答',{exact:false}).waitFor();
+  const afterFallback=await capturePageState(page);
+  assert.equal(afterFallback.loads,1);
+  assert.ok(afterFallback.scrolls>beforeFallback.scrolls);
+  const previewCopy=await readClipboard(page);
+  const widgets=[...previewCopy.matchAll(/^\x60{3}gpt-widget\nv1\n([A-Za-z0-9+/=\n]+?)\n\x60{3}$/gm)];
+  assert.equal(widgets.length,1);
+  const previewChart=JSON.parse(gunzipSync(Buffer.from(widgets[0][1],'base64')));
+  assert.match(previewChart.html,/<svg[\s\S]*Grid[\s\S]*Warp/);
+  assert.equal(previewChart.warning,'');
+  console.log('Native Mermaid without source-page scrolling or diagram loading, offline rendering and SVG fallback passed');
   assert.deepEqual(errs,[]);
 }finally{await browser.close()}

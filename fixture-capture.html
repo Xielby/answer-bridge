@@ -43,10 +43,21 @@ flowchart TD
 <script>
 const pending = document.querySelector('[data-markdown-copy-text]');
 const diagram = document.querySelector('#diagram');
+const counters = document.documentElement.dataset;
+counters.captureScrolls = '0';
+counters.diagramLoads = '0';
+window.addEventListener('scroll', () => { counters.captureScrolls = String(Number(counters.captureScrolls) + 1); }, true);
+const previewOnly = new URLSearchParams(location.search).has('preview-only');
+if (previewOnly) {
+  pending.removeAttribute('data-markdown-copy-text');
+  pending.setAttribute('data-chatgpt-mermaid-preview', '');
+}
 const observer = new IntersectionObserver(([entry]) => {
   if (!entry.isIntersecting) return;
   observer.disconnect();
-  pending.replaceWith(diagram.content.cloneNode(true));
+  counters.diagramLoads = String(Number(counters.diagramLoads) + 1);
+  if (previewOnly) pending.replaceChildren(diagram.content.querySelector('[data-mermaid-render-status]').cloneNode(true));
+  else pending.replaceWith(diagram.content.cloneNode(true));
 });
 observer.observe(pending);
 </script>

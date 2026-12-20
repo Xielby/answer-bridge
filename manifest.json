@@ -47,7 +47,8 @@
   ],
   "sandbox": {
     "pages": [
-      "isolated.html"
+      "isolated.html",
+      "mermaid.html"
     ]
   },
   "content_security_policy": {
