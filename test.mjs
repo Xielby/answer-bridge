@@ -71,6 +71,30 @@ try{
   await updatedReader.close();await turnPage.close();await page.bringToFront();
   console.log('Capture stays on the current answer while the page replaces its content and toolbar');
 
+  const modernURL='https://chatgpt.com/c/turn-modern';
+  const modernFixture=await fs.readFile('fixture-turn-modern.html','utf8');
+  await browser.route(modernURL,route=>route.fulfill({contentType:'text/html;charset=utf-8',body:modernFixture}));
+  const modernPage=await browser.newPage();
+  await modernPage.goto(modernURL);
+  const modernTools=modernPage.locator('#target [data-ab-tools]');
+  await modernTools.getByText('完整复制').waitFor();
+  await modernPage.locator('#move').click();
+  await modernTools.getByText('完整复制').click();
+  const modernOutcome=modernPage.getByRole('status').filter({hasText:/已复制|没有找到这条回答/});
+  await modernOutcome.waitFor();
+  assert.match(await modernOutcome.innerText(),/^已复制这条回答/);
+  const modernText=await readClipboard(modernPage);
+  assert.match(modernText,/换到新版容器的当前回答/);
+  assert.doesNotMatch(modernText,/旧版布局|相邻的另一条回答|用户消息|回答外的处理状态|原生工具栏/);
+  await modernPage.locator('#new [data-ab-tools]').waitFor();
+  assert.equal(await modernTools.count(),1);
+  await modernPage.locator('#delay').click();
+  const [modernReader]=await Promise.all([browser.waitForEvent('page'),modernTools.getByText('独立阅读').click()]);
+  await modernReader.locator('#answer').getByText('重新挂载后的当前回答').waitFor();
+  assert.doesNotMatch(await modernReader.locator('#answer').innerText(),/相邻的另一条回答|回答外的处理状态|原生工具栏/);
+  await modernReader.close();await modernPage.close();await page.bringToFront();
+  console.log('Capture finds the modern response body after its layout and native toolbar move');
+
   await bar.getByText('记录交互').click();
   await page.locator('#tab button').click();
   await bar.getByText('停止记录 · 1').waitFor();

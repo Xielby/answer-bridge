@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>单篇阅读 · 新版回答容器测试</title>
+<main>
+  <button id="move">在复制时切换回合布局</button>
+  <button id="delay">在打开阅读器时重绘正文</button>
+  <div data-turn-key="user"><p>上一条用户消息</p></div>
+  <div id="target" data-turn-key="assistant">
+    <div id="old" data-talvt-turn-state="complete">
+      <div id="response" data-turn-response="answer">
+        <div data-chatgpt-assistant-response data-final-response>
+          <div data-response-body><h2>旧版布局下的回答</h2><p>第一段正文。</p><p>第二段正文。</p></div>
+        </div>
+      </div>
+      <div id="native" class="turn-action-controls" data-markdown-copy="exclude">
+        <button aria-label="复制">原生工具栏</button>
+      </div>
+    </div>
+    <div id="new" data-talvt-turn-state="complete"><p>回答外的处理状态</p></div>
+  </div>
+  <div data-turn-key="neighbor">
+    <div data-chatgpt-assistant-response><div data-response-body><p>相邻的另一条回答</p></div></div>
+  </div>
+</main>
+<script>
+const response = document.querySelector('#response');
+const actions = document.querySelector('#native');
+const destination = document.querySelector('#new');
+const body = response.querySelector('[data-response-body]');
+let nextAction = '';
+document.querySelector('#move').onclick = () => { nextAction = '完整复制'; };
+document.querySelector('#delay').onclick = () => { nextAction = '独立阅读'; };
+document.addEventListener('click', event => {
+  if (!nextAction || !event.composedPath().some(node => node instanceof HTMLButtonElement && node.textContent.includes(nextAction))) return;
+  const action = nextAction;
+  nextAction = '';
+  if (action === '完整复制') {
+    body.querySelector('h2').textContent = '换到新版容器的当前回答';
+    destination.append(response, actions);
+  } else {
+    body.remove();
+    setTimeout(() => {
+      body.querySelector('h2').textContent = '重新挂载后的当前回答';
+      response.querySelector('[data-chatgpt-assistant-response]').append(body);
+    }, 120);
+  }
+}, true);
+</script>
