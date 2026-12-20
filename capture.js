@@ -1,9 +1,12 @@
 const AnswerCapture=(()=>{
   'use strict';
   const math='.katex-display,.katex,math,mjx-container,[data-tex],[data-math-source],[data-math],[data-latex],script[type^="math/tex"]';
+  const mermaidPreview='[data-chatgpt-mermaid-preview]';
+  const mermaidPicture='[data-mermaid-render-status="ready"] svg';
+  const codeCopy='[data-markdown-copy="code-block"][data-markdown-copy-text]';
   const control='button,[role=button],[role=slider],[role=tab],input[type=checkbox],input[type=radio],input[type=range],select,[aria-pressed],[data-ab-action]';
   const toolbar='[data-ab-tools],nav,aside[aria-label="Chat history"],[data-testid*="copy-turn"],[data-testid*="copy-code"],[data-testid*="feedback"],[data-testid*="regenerate"],[data-testid*="turn-action"],[data-testid*="share-turn"],[aria-label="Copy"],[aria-label="复制"],[aria-label="Copy code"],[aria-label="复制代码"],.sr-only,[data-message-author-role="user"],[data-message-author-role="system"],[data-testid*="thinking"],[data-testid*="thoughts"],[data-is-reasoning="true"]';
-  const drop=toolbar+',noscript,style,template,script:not([type^="math/tex"]),meta,link,object,embed,form input:not([type=range]):not([type=checkbox]):not([type=radio]),input[type=hidden],input[type=password]';
+  const drop=toolbar+',button.gh-table-copy-btn,[data-code-block] [data-markdown-copy=exclude],[data-markdown-table] [data-markdown-copy=exclude],[data-markdown-table] button[aria-label=复制表格],[data-markdown-table] button[aria-label=展开表格],noscript,style,template,script:not([type^="math/tex"]),meta,link,object,embed,form input:not([type=range]):not([type=checkbox]):not([type=radio]),input[type=hidden],input[type=password]';
   const inlineTags='a,abbr,b,strong,i,em,small,s,del,sup,sub,mark,span,code,kbd,u,q,time,br';
   const gauge='[data-widget],[data-gpt-widget],[data-artifact-id],[data-component-type],figure,[role=figure],[role=group],[role=img],fieldset,.widget,.interactive,[data-testid*="widget"],[data-testid*="artifact"],[class*="rounded"][class*="border"]';
   const urlFor=(url,base)=>{
@@ -240,7 +243,7 @@ const AnswerCapture=(()=>{
     return result;
   }
   function context(options={}){
-    return {dom:true,images:new Map(),used:0,stats:{warnings:[],images:[],widgets:0,math:0},...options};
+    return {dom:true,images:new Map(),used:0,stats:{warnings:[],images:[],widgets:0,math:0,diagramsMissing:0},...options};
   }
   function makeRecorder(root,opts,onCount){
     const ctx=context(opts),cards=new Map(),timers=new Map();
@@ -292,14 +295,70 @@ const AnswerCapture=(()=>{
     return delim+(s.startsWith(mark)||s.endsWith(mark)?' '+s+' ':s)+delim;
   }
   function protectURL(s){return s.replace(/\(/g,'%28').replace(/\)/g,'%29').replace(/\s/g,'%20')}
+  function mermaidSource(el){
+    const markdown=el.getAttribute('data-markdown-copy-text')||'';
+    return /^(\x60{3,}|~{3,})mermaid[ \t]*\r?\n([\s\S]*?)\r?\n\1[ \t]*$/i.exec(markdown.trim())?.[2];
+  }
+  function waitForMermaid(el,timeout){
+    const picture=el.querySelector(mermaidPicture);
+    if(picture)return Promise.resolve(picture);
+    return new Promise(resolve=>{
+      const finish=svg=>{clearTimeout(timer);watch.disconnect();resolve(svg)};
+      const watch=new MutationObserver(()=>{
+        const svg=el.querySelector(mermaidPicture);
+        if(svg)finish(svg);
+      });
+      const timer=setTimeout(()=>finish(null),timeout);
+      watch.observe(el,{subtree:true,childList:true,attributes:true,attributeFilter:['data-mermaid-render-status']});
+    });
+  }
+  async function prepareMermaid(roots,ctx){
+    const pending=new Map();
+    for(const root of roots){
+      const candidates=Array.from(root.querySelectorAll(mermaidPreview+','+codeCopy));
+      if(root.matches(mermaidPreview+','+codeCopy))candidates.unshift(root);
+      for(const el of candidates){
+        if(el.querySelector(mermaidPicture)||hidden(el)||!el.getClientRects().length)continue;
+        const source=mermaidSource(el);
+        if(el.matches(mermaidPreview))pending.set(el,{source});
+        if(source!==undefined&&el.parentElement&&el.parentElement!==root)pending.set(el.parentElement,{source});
+      }
+    }
+    const scrolls=new Map(),deadline=performance.now()+16000;
+    try{
+      for(const [el,entry] of pending){
+        const left=deadline-performance.now();
+        if(left<=0)break;
+        if(!el.isConnected)continue;
+        let picture=el.querySelector(mermaidPicture);
+        if(!picture){
+          for(let node=el.parentElement;node;node=node.parentElement){
+            if(scrolls.has(node))continue;
+            const end=node.scrollHeight-node.clientHeight;
+            if(node!==document.scrollingElement&&!/auto|scroll|hidden/.test(getStyle(node).overflow))continue;
+            scrolls.set(node,{top:node.scrollTop,left:node.scrollLeft,bottom:end>0&&Math.abs(end-node.scrollTop)<2});
+          }
+          el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+          picture=await waitForMermaid(el,Math.min(2000,left));
+        }
+        if(picture)entry.data=await snapshot(picture,ctx);
+      }
+      return pending;
+    }finally{
+      for(const [node,{top,left,bottom}] of scrolls){
+        node.scrollTo({top:bottom?node.scrollHeight-node.clientHeight:top,left,behavior:'instant'});
+      }
+    }
+  }
   async function convert(roots,options={}){
     const ctx=context(options),blocks=[];
+    const charts=ctx.dom?await prepareMermaid(roots,ctx):new Map();
     let prefix='AB'+crypto.randomUUID().replaceAll('-','')+'F';
     const special=str=>{const i=blocks.push(str)-1;return prefix+i+'Q'};
     const clean=s=>s.replace(/[ \t]*\n[ \t]*\n(?:[ \t]*\n)*/g,'\n\n').replace(/\n +(?=[^ \t])/g,(v)=>v.length===2?'\n':v).trim();
     const recordWarning=w=>{if(w)ctx.stats.warnings.push(w)};
-    async function component(el){
-      const d=await snapshot(el,ctx);
+    async function component(el,prepared){
+      const d=prepared||await snapshot(el,ctx);
       const states=ctx.cards?.get(el)?.states;
       if(states?.length){
         d.states=states;d.html=ctx.cards.get(el).initial||d.html;
@@ -322,6 +381,19 @@ const AnswerCapture=(()=>{
       for(const child of n.childNodes)res+=await visit(child,state);
       return res;
     }
+    function codeBlock(info,raw){
+      const language=info.replace(/[^\w+#.-]/g,'');
+      return separate(special(AnswerCodec.fence(/^gpt-/i.test(language)?'text':language,raw)));
+    }
+    function codeText(code){
+      const copy=code.cloneNode(true);copy.querySelectorAll('button,[aria-hidden=true],[data-ab-tools],.line-numbers-rows').forEach(n=>n.remove());
+      let raw=copy.textContent;
+      if(copy.querySelector('br')||copy.querySelector('div')&&!raw.includes('\n')){
+        copy.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));
+        copy.querySelectorAll('div').forEach(b=>b.append('\n'));raw=copy.textContent;
+      }
+      return raw;
+    }
     async function visit(el,state={}){
       if(el.nodeType===3)return state.code?el.nodeValue:escapeText(el.nodeValue);
       if(el.nodeType!==1||hidden(el))return '';
@@ -336,17 +408,27 @@ const AnswerCapture=(()=>{
         }
         if(t==='math'||t==='mjx-container')return component(el);
       }
+      if(el.matches('[data-chatgpt-copy-code],[data-code-block]')){
+        const block=el.matches('[data-code-block]')?el:el.querySelector('[data-code-block]');
+        const code=block?.querySelector('[data-code-block-source] code,pre code');
+        const source=el.getAttribute('data-chatgpt-copy-code');
+        if(block&&(source!==null||code))return codeBlock(block.getAttribute('data-language')||code?.getAttribute('data-language')||'',source??codeText(code));
+      }
+      const chart=charts.get(el);
+      if(chart||el.matches(mermaidPreview)||el.matches(codeCopy)&&mermaidSource(el)!==undefined){
+        const picture=el.querySelector(mermaidPicture);
+        if(chart?.data||picture)return component(picture||el,chart?.data);
+        ctx.stats.diagramsMissing++;
+        recordWarning('流程图画面未取得');
+        const source=chart?.source??mermaidSource(el);
+        if(source!==undefined)return codeBlock('mermaid',source);
+        const fallback=el.querySelector('pre');
+        return fallback?visit(fallback,state):separate('> 流程图画面未取得，请在原回答重新采集。');
+      }
       if(t==='pre'){
         const code=el.querySelector('code')||el;
         const maybe=String(code.className+' '+el.className).match(/(?:lang(?:uage)?-|brush:\s?)([\w+#.-]+)/i)?.[1]||code.getAttribute('data-language')||el.getAttribute('data-language')||'';
-        const language=maybe.replace(/[^\w+#.-]/g,'');
-        const copy=code.cloneNode(true);copy.querySelectorAll('button,[aria-hidden=true],[data-ab-tools],.line-numbers-rows').forEach(n=>n.remove());
-        let raw=copy.textContent;
-        if(copy.querySelector('br')||copy.querySelector('div')&&!raw.includes('\n')){
-          copy.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));
-          copy.querySelectorAll('div').forEach(b=>b.append('\n'));raw=copy.textContent;
-        }
-        return separate(special(AnswerCodec.fence(/^gpt-/i.test(language)?'text':language,raw)));
+        return codeBlock(maybe,codeText(code));
       }
       if(t==='code'||t==='kbd')return special(inlineCode(el.textContent.replaceAll('\n',' ').replace(/\|/g,state.cell?'\\|':'|')));
       if(isCitation(el)){
@@ -361,6 +443,7 @@ const AnswerCapture=(()=>{
       }
       if(t==='img'){
         if(AnswerMedia.isIcon(el))return inlineIcon(el);
+        if(state.inline&&el.getAttribute('alt')===''&&el.closest('[data-chatgpt-copy-reference]'))return '';
         return component(el);
       }
       if(t==='br')return state.cell?' ': '  \n';
@@ -414,9 +497,10 @@ const AnswerCapture=(()=>{
         const inner=clean(await children(el,state));
         return separate(inner.split('\n').map(l=>'> '+l).join('\n'));
       }
-      const inner=await children(el,state);
+      const heading=/^h[1-6]$/.test(t);
+      const inner=await children(el,heading?{...state,inline:true}:state);
       if(!inner.trim())return inner?' ':'';
-      if(/^h[1-6]$/.test(t))return separate('#'.repeat(+t[1])+' '+inner.trim().replace(/\s*\n\s*/g,' '));
+      if(heading)return separate('#'.repeat(+t[1])+' '+inner.trim().replace(/\s*\n\s*/g,' '));
       const emphasis={b:'**',strong:'**',em:'*',i:'*',s:'~~',del:'~~',mark:'=='};
       if(emphasis[t])return (inner.startsWith(' ')?' ':'')+emphasis[t]+inner.trim()+emphasis[t]+(inner.endsWith(' ')?' ':'');
       if(t==='sup'||t==='sub')return special('$'+(t==='sup'?'^':'_')+'{'+el.textContent.trim()+'}$');

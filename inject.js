@@ -65,13 +65,19 @@
     return [...candidates,...siblings].sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
   }
   const seen=new WeakMap();
+  let capturing=false;
   async function action(roots,read,cards){
     if(!roots.length)throw new Error('没有找到这条回答，试试选中文字后用右键菜单复制。');
-    const {md,stats}=await AnswerCapture.convert(roots,{...opts,cards});
+    if(capturing)throw new Error('正在采集另一条回答，请稍后重试。');
+    capturing=true;
+    let result;
+    try{result=await AnswerCapture.convert(roots,{...opts,cards})}
+    finally{capturing=false}
+    const {md,stats}=result;
     if(read){
       if(!await send({op:'open',md,theme:document.documentElement.matches('.dark,[data-theme=dark]')?'dark':'light'}))throw new Error('阅读页打开失败，请用「完整复制」后手动粘贴。');
     }else await copy(md);
-    const needsRetry=stats.images.some(i=>i.status==='missing'||i.status==='fallback');
+    const needsRetry=stats.diagramsMissing>0||stats.images.some(i=>i.status==='missing'||i.status==='fallback');
     if(read&&!needsRetry)return;
     const n=stats.warnings.length;
     let msg=read?'已打开阅读页':n?'已复制，'+n+' 处需核对':'已复制这条回答';
