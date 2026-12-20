@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>单篇阅读 · ChatGPT 采集测试</title>
+<style>
+body { max-width: 760px; margin: auto; font: 16px system-ui; }
+.gap { height: 140vh; }
+[role=status] { min-height: 180px; }
+</style>
+<main>
+  <article data-turn="assistant">
+    <div data-message-author-role="assistant"><div class="markdown">
+      <h1><span class="gh-inline-bookmark"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M8 1L10 6H15L11 9L12 15L8 12L4 15L5 9L1 6H6Z"/></svg></span>GPU 层级</h1>
+      <p><span data-chatgpt-copy-reference><a href="https://example.org/guide"><img alt="" width="12" height="12" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle r='5' cx='6' cy='6'/%3E%3C/svg%3E">CUDA 指南</a></span></p>
+      <div data-markdown-table="true">
+        <table><tr><th>概念</th><th>作用</th></tr><tr><td>Warp</td><td>线程束</td></tr></table>
+        <button class="gh-table-copy-btn" title="表格复制 Markdown"><svg viewBox="0 0 16 16" width="16" height="16"><rect x="3" y="3" width="10" height="10"/></svg></button>
+      </div>
+      <div class="gap"></div>
+      <div>
+        <div data-markdown-copy="code-block" data-markdown-copy-text="&#96;&#96;&#96;mermaid
+flowchart TD
+    A[Grid] --> B[Warp]
+&#96;&#96;&#96;"><div role="status" aria-label="正在加载 Mermaid 图表"></div></div>
+      </div>
+      <div class="gap"></div>
+      <h2>启动 Kernel</h2>
+      <div data-code-block="true" data-markdown-copy="code-block" data-language="cpp">
+        <div data-markdown-copy="exclude"><span>C++</span><button aria-label="启用自动换行"></button></div>
+        <div data-code-block-source="true"><code data-language="cpp">my_kernel&lt;&lt;&lt;188, 256&gt;&gt;&gt;();</code></div>
+      </div>
+    </div></div>
+    <div role="group"><button data-testid="copy-turn-action-button">原有按钮</button></div>
+  </article>
+</main>
+<template id="diagram">
+  <div data-chatgpt-mermaid-preview>
+    <div data-mermaid-render-status="ready">
+      <svg role="img" aria-label="Mermaid 图表" viewBox="0 0 200 80"><text x="20" y="25">Grid</text><text x="110" y="60">Warp</text></svg>
+    </div>
+    <button aria-label="展开图表"></button>
+  </div>
+</template>
+<script>
+const pending = document.querySelector('[data-markdown-copy-text]');
+const diagram = document.querySelector('#diagram');
+const counters = document.documentElement.dataset;
+counters.captureScrolls = '0';
+counters.diagramLoads = '0';
+window.addEventListener('scroll', () => { counters.captureScrolls = String(Number(counters.captureScrolls) + 1); }, true);
+const previewOnly = new URLSearchParams(location.search).has('preview-only');
+if (previewOnly) {
+  pending.removeAttribute('data-markdown-copy-text');
+  pending.setAttribute('data-chatgpt-mermaid-preview', '');
+}
+const observer = new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting) return;
+  observer.disconnect();
+  counters.diagramLoads = String(Number(counters.diagramLoads) + 1);
+  if (previewOnly) pending.replaceChildren(diagram.content.querySelector('[data-mermaid-render-status]').cloneNode(true));
+  else pending.replaceWith(diagram.content.cloneNode(true));
+});
+observer.observe(pending);
+</script>

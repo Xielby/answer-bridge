@@ -229,6 +229,10 @@
   parser.renderer.rules['answer-display']=(tokens,i)=>formula(tokens[i].content,true);
   parser.renderer.rules.fence=(tokens,i)=>{
     const src=tokens[i].content,lang=tokens[i].info.trim().split(/\s+/)[0];
+    if(lang==='mermaid'){
+      const n=rendered.push({mermaid:src,data:{title:'Mermaid 图表'}})-1;
+      return '<figure class="widget" data-id="'+n+'"></figure>\n';
+    }
     if(lang==='gpt-widget'){
       const n=rendered.push({src})-1;
       return '<figure class="widget" data-id="'+n+'"></figure>\n';
@@ -405,6 +409,32 @@
     let success=false;try{success=document.execCommand('copy')}catch{}tmp.remove();
     notice(success?msg:'未获得剪贴板权限，请使用下载笔记');
   }
+  let mermaidDocument;
+  function mountMermaid(fig,source){
+    const frame=make('iframe','','mermaid-frame');
+    frame.title='Mermaid 图表';
+    frame.loading='lazy';
+    frame.setAttribute('sandbox','allow-scripts');
+    let ready=false;
+    const draw=()=>{
+      if(ready)frame.contentWindow?.postMessage({channel:'answer-mermaid-draw-v1',source,dark:html.dataset.theme==='dark'},'*');
+    };
+    const receive=e=>{
+      if(e.source!==frame.contentWindow||e.data?.channel!=='answer-mermaid-v1')return;
+      if(e.data.kind==='ready'){ready=true;draw()}
+      if(e.data.kind==='size'&&Number.isFinite(e.data.height))frame.style.height=Math.min(3000,Math.max(30,e.data.height))+'px';
+    };
+    window.addEventListener('message',receive);
+    const observer=new MutationObserver(draw);
+    observer.observe(html,{attributes:true,attributeFilter:['data-theme']});
+    const embedded=$('mermaid-runtime');
+    if(embedded){
+      mermaidDocument??=new TextDecoder().decode(AnswerCodec.fromBase64(embedded.textContent));
+      frame.srcdoc=mermaidDocument;
+    }else frame.src=chrome.runtime.getURL('mermaid.html');
+    fig.append(frame);
+    return ()=>{observer.disconnect();window.removeEventListener('message',receive);frame.remove()};
+  }
   function cleanUp(){
     disposers.forEach(fn=>fn());disposers=[];rendered=[];problems=[];
     popup(null);$('query').value='';drawer();links=[];
@@ -440,6 +470,7 @@
     for(const fig of list('.widget',article)){
       const row=rendered[+fig.dataset.id];
       try{
+        if(row.mermaid!==undefined){disposers.push(mountMermaid(fig,row.mermaid));continue}
         row.data=row.data||await AnswerCodec.decode(row.src);
         if(gen!==revision)return;
         const amend=row.src?async (data,photo=false)=>{
